@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121b2b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Grappling Tracker</title>
+<style>
+:root{--bg:#eef2f7;--card:#fff;--ink:#16202e;--mute:#5d6b7e;--line:#d5dde8;--acc:#1f5fbf;--accink:#fff;--gold:#d99a00;--ok:#2e8b57;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121b2b;--card:#1b2840;--ink:#eaf0fa;--mute:#98a7bf;--line:#2c3d5c;--acc:#5b9bff;--accink:#0b1528;--gold:#ffc83d;--ok:#5ccf92}}
+:root[data-theme="dark"]{--bg:#121b2b;--card:#1b2840;--ink:#eaf0fa;--mute:#98a7bf;--line:#2c3d5c;--acc:#5b9bff;--accink:#0b1528;--gold:#ffc83d;--ok:#5ccf92}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS",Verdana,sans-serif;max-width:480px;margin:0 auto;padding:14px 14px 40px}
+.top{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px 14px}
+.hero{display:flex;flex-direction:column;align-items:center;margin:8px 0}
+.hero svg{width:150px;height:210px}
+.hero b{font-size:1.1rem}
+.tabs{display:flex;gap:8px;margin:10px 0}
+.tabs button{flex:1}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 12px;font-weight:700;cursor:pointer}
+button.on,button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+button:disabled{opacity:.5}
+.task{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;text-align:left;width:100%}
+.task .box{width:28px;height:28px;border-radius:8px;border:2px solid var(--mute);flex:none;display:flex;align-items:center;justify-content:center;font-size:1rem}
+.task.done{opacity:.65}.task.done .box{background:var(--ok);border-color:var(--ok);color:#fff}
+.task.done .tt{text-decoration:line-through}
+.tt{flex:1;font-weight:400}
+.rw{color:var(--gold);font-weight:700;white-space:nowrap}
+.note{color:var(--mute);font-size:.9rem;text-align:center;margin:6px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sk{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.sk.cur{border-color:var(--acc);border-width:2px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid3 .sk{padding:8px 4px}.grid3 .sk b{font-size:.74rem;text-align:center}.grid3 .sk svg{width:56px;height:80px}.grid3 .sk button{font-size:.78rem;padding:7px 2px}
+.sk svg{width:70px;height:98px}
+.sk button{width:100%;padding:8px}
+.dim{opacity:.55}
+@keyframes shk{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.sk.bad{animation:shk .5s;box-shadow:0 0 16px 3px #ff3b30;border-color:#ff3b30}
+.sk.good{animation:shk .5s;box-shadow:0 0 16px 3px #2ecc71;border-color:#2ecc71}
+#ov{position:fixed;inset:0;background:#0009;display:none;align-items:center;justify-content:center;z-index:9}
+#ov.show{display:flex}
+.dlg{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;width:min(86vw,340px);text-align:center}
+.dlg .row{display:flex;gap:10px;margin-top:18px}.dlg button{flex:1}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:20px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="top"><span class="pill">🔥 Серия: <span id="st">0</span></span><span class="pill">🪙 <span id="co">0</span></span></div>
+<div class="hero"><div id="hero"></div><b id="nm"></b></div>
+<div class="tabs"><button id="t1" class="on">Задания</button><button id="t2">Скины</button><button id="t3">Перенос</button></div>
+<div id="v1"></div>
+<div id="v2" style="display:none"></div>
+<div id="v3" style="display:none"><div class="note">Чтобы перенести прогресс: нажми «Получить код», скопируй его и вставь на другом устройстве в поле ниже.</div><button class="pri" id="gen" style="width:100%">Получить код</button><textarea id="code" rows="4" placeholder="Здесь будет код. Или вставь сюда свой" style="width:100%;margin-top:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px;font:inherit"></textarea><div style="display:flex;gap:8px;margin-top:8px"><button id="cp" style="flex:1">Скопировать</button><button id="ld" style="flex:1">Загрузить код</button></div></div>
+<div id="ov"><div class="dlg"><div id="dqq">Ты точно это сделал?</div><b id="dq" style="display:block;margin-top:8px"></b><div class="row"><button id="no">Нет</button><button id="yes" class="pri">Да</button></div></div></div>
+<div id="toast"></div>
+<script>
+const TASKS=[
+["Используй приём, который проходили на сегодняшней отработке",4],
+["Поборись с сильным противником своего уровня",4],
+["Сходи на тренировку и проведи её с интересом",4],
+["Потрать на разминку минимум энергии, сохрани силы для спарринга",4],
+["Проведи одну схватку без болевых: работай максимально на позициях",4]
+];
+const SKINS=[
+{id:"n",name:"Новичок",cost:0,pants:"#6b7280",belt:"#f4f4f4"},
+{id:"w",name:"Белое ги",cost:15,top:"#f3f3f3",sl:1,pants:"#f3f3f3",long:1,belt:"#f4f4f4"},
+{id:"pj",name:"В пижаме",cost:15,top:"#93c5fd",sl:1,pants:"#93c5fd",long:1,belt:"#f4f4f4"},
+{id:"mma",name:"Боец ММА",cost:20,pants:"#c92a2a",gloves:"#222",belt:null},
+{id:"b",name:"Синее ги",cost:25,top:"#2a5db0",sl:1,pants:"#2a5db0",long:1,belt:"#1d4ed8"},
+{id:"r",name:"Нога-но-ги",cost:25,top:"#222",sl:1,pants:"#222",band:"#e03131"},
+{id:"pk",name:"Розовый тайфун",cost:30,top:"#f472b6",sl:1,pants:"#f472b6",band:"#fff",gloves:"#fff"},
+{id:"pi",name:"Пират",cost:35,top:"#e5e7eb",sl:1,pants:"#1e3a8a",long:1,band:"#111",belt:"#7c4a1d"},
+{id:"z",name:"Зомби",cost:40,top:"#4d7c0f",sl:1,pants:"#3f3f46",long:1,belt:"#a16207"},
+{id:"p",name:"Фиолетовый пояс",cost:40,top:"#f3f3f3",sl:1,pants:"#f3f3f3",long:1,belt:"#7c3aed"},
+{id:"nj",name:"Ниндзя",cost:45,top:"#1c1c1c",sl:1,pants:"#1c1c1c",long:1,mask:"#1c1c1c",band:"#e03131",belt:"#e03131"},
+{id:"lu",name:"Луча-либре",cost:50,top:"#16a34a",sl:1,pants:"#16a34a",mask:"#d6336c",belt:"#ffd43b",gloves:"#ffd43b"},
+{id:"br",name:"Коричневый пояс",cost:55,top:"#f3f3f3",sl:1,pants:"#f3f3f3",long:1,belt:"#7c4a1d"},
+{id:"rb",name:"Радужный",cost:60,top:"#8b5cf6",sl:1,pants:"#22c55e",band:"#f59e0b",belt:"#ef4444"},
+{id:"sm",name:"Самурай",cost:60,top:"#7c2d12",sl:1,pants:"#1f1f1f",long:1,band:"#fff",belt:"#111"},
+{id:"gl",name:"Гладиатор",cost:65,pants:"#7c4a1d",belt:"#a16207",gloves:"#78350f",band:"#b45309"},
+{id:"vk",name:"Викинг",cost:70,top:"#78350f",sl:1,pants:"#374151",long:1,horns:"#e5e7eb",hair:"#b45309",belt:"#111"},
+{id:"rob",name:"Робот",cost:70,top:"#94a3b8",sl:1,pants:"#64748b",long:1,glasses:"#22d3ee",belt:"#334155"},
+{id:"as",name:"Космонавт",cost:75,top:"#f8fafc",sl:1,pants:"#f8fafc",long:1,glasses:"#38bdf8",gloves:"#f59e0b",belt:"#f59e0b"},
+{id:"k",name:"Чёрное ги",cost:80,top:"#1f1f1f",sl:1,pants:"#1f1f1f",long:1,belt:"#c92a2a",band:"#c92a2a"},
+{id:"hr",name:"Супергерой",cost:85,top:"#1d4ed8",sl:1,pants:"#1d4ed8",long:1,cape:"#dc2626",gloves:"#dc2626",belt:"#facc15"},
+{id:"dm",name:"Демон",cost:90,top:"#7f1d1d",sl:1,pants:"#450a0a",long:1,horns:"#ef4444",aura:"#ef4444",belt:"#111"},
+{id:"an",name:"Ангел",cost:90,top:"#fefce8",sl:1,pants:"#fefce8",long:1,wings:"#fff",aura:"#fde68a",belt:"#e0a800"},
+{id:"cy",name:"Киборг",cost:95,top:"#111827",sl:1,pants:"#111827",long:1,glasses:"#ef4444",gloves:"#6b7280",aura:"#ef4444"},
+{id:"kg",name:"Король",cost:100,top:"#5b21b6",sl:1,pants:"#5b21b6",long:1,cape:"#b91c1c",crown:1,belt:"#ffd43b"},
+{id:"fi",name:"Огненный",cost:110,top:"#ea580c",sl:1,pants:"#ea580c",long:1,aura:"#f97316",band:"#fde047",belt:"#fde047"},
+{id:"ic",name:"Ледяной",cost:110,top:"#67e8f9",sl:1,pants:"#67e8f9",long:1,aura:"#38bdf8",band:"#fff",belt:"#fff"},
+{id:"g",name:"Чемпион",cost:120,top:"#e0a800",sl:1,pants:"#e0a800",long:1,belt:"#111",medal:1},
+{id:"ch",name:"Повар",cost:45,top:"#fff",sl:1,pants:"#374151",long:1,chef:1,belt:"#f4f4f4"},
+{id:"lg",name:"Легенда",cost:200,top:"#ffd43b",sl:1,pants:"#ffd43b",long:1,cape:"#111",crown:1,medal:1,aura:"#fbbf24",belt:"#c92a2a"},
+{id:"dr",prem:1,name:"Дракон",cost:400,top:"#15803d",sl:1,pants:"#14532d",long:1,horns:"#fbbf24",wings:"#166534",aura:"#22c55e",belt:"#fbbf24"},
+{id:"wg",prem:1,name:"Бог войны",cost:700,top:"#7c2d12",sl:1,pants:"#450a0a",long:1,cape:"#7f1d1d",crown:1,gloves:"#ffd43b",medal:1,aura:"#f59e0b",belt:"#ffd43b"},
+{id:"gx",prem:1,name:"Галактический чемпион",cost:1200,top:"#312e81",sl:1,pants:"#312e81",long:1,cape:"#7c3aed",wings:"#a5b4fc",crown:1,medal:1,glasses:"#22d3ee",aura:"#818cf8",belt:"#22d3ee"}
+];
+SKINS.sort((a,b)=>a.cost-b.cost);
+const K="grapple_v4";
+const day=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
+const dnum=()=>Math.floor(new Date().setHours(0,0,0,0)/864e5);
+let S;
+try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+S=S||{coins:0,owned:["n"],eq:"n",done:[],date:"",streak:0,last:"",bonus:false};
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+const todayTasks=()=>TASKS.map((_,i)=>i);
+function wkId(){const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+if(!S.wk||S.wk.id!==wkId()){S.wk={id:wkId(),tr:0,trd:"",wr:false,hm:0,hmd:""};save()}
+function weekly(){const w=S.wk,t=day();
+const row=(d,tt,sub,r,btn)=>`<div class="task ${d?"done":""}" style="cursor:default"><div class="tt"><div>${tt}</div><div class="note" style="text-align:left;margin:3px 0 0">${sub}</div></div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><span class="rw">${r}</span>${btn}</div></div>`;
+return`<h3 style="margin:18px 0 8px">Бонусы недели</h3>`+
+row(w.tr>=4,"Сходи на тренировку 4–5 раз","Сходил: "+w.tr+" из 5. Бонус за 4, ещё за 5-ю.","+12 и +3 🪙",`<button data-w="tr" ${w.trd===t||w.tr>=5?"disabled":""}>Был сегодня</button>`)+
+row(w.wr,"Отборись все схватки на дне борьбы","Раз в неделю, на дне борьбы.","+15 🪙",`<button data-w="wr" ${w.wr?"disabled":""}>Выполнено</button>`)+
+row(w.hm>=5,"Выполни все 5 дней домашних тренировок","Сделано: "+w.hm+" из 5.","+20 🪙",`<button data-w="hm" ${w.hmd===t||w.hm>=5?"disabled":""}>Сделал сегодня</button>`)+
+`<div class="note">Бонусы недели обновляются в понедельник.</div>`}
+if(S.date!==day()){S.date=day();S.done=[];S.bonus=false;save()}
+function ydays(){const d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function man(k){
+const L=(x1,y1,x2,y2,c,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+const ink="currentColor";let o="";
+if(k.aura)o+=`<circle cx="50" cy="72" r="64" fill="${k.aura}" opacity=".2"/>`;
+if(k.wings)o+=`<path d="M46 44Q8 20 6 70Q26 62 46 62Z M54 44Q92 20 94 70Q74 62 54 62Z" fill="${k.wings}" stroke="#0003"/>`;
+if(k.cape)o+=`<path d="M43 42L18 122H82L57 42Z" fill="${k.cape}"/>`;
+o+=L(50,80,36,108,ink,5)+L(36,108,34,134,ink,5)+L(50,80,64,108,ink,5)+L(64,108,66,134,ink,5);
+if(k.pants){const e=k.long?1:.5;
+o+=L(50,80,50+(36-50)*e,80+28*e,k.pants,12)+L(50,80,50+14*e,80+28*e,k.pants,12);
+if(k.long)o+=L(36,108,34,134,k.pants,11)+L(64,108,66,134,k.pants,11)}
+o+=L(50,36,50,80,ink,5)+L(50,42,32,58,ink,5)+L(32,58,38,42,ink,5)+L(50,42,68,58,ink,5)+L(68,58,62,42,ink,5);
+if(k.top){o+=L(50,42,50,78,k.top,17);
+if(k.sl)o+=L(50,42,32,58,k.top,10)+L(32,58,38,42,k.top,9)+L(50,42,68,58,k.top,10)+L(68,58,62,42,k.top,9)}
+if(k.belt){o+=`<rect x="40" y="76" width="20" height="5" fill="${k.belt}" stroke="#0003"/>`+L(52,81,56,95,k.belt,3)+L(55,81,61,93,k.belt,3)}
+o+=`<circle cx="50" cy="22" r="12" fill="var(--card)" stroke="${ink}" stroke-width="5"/><circle cx="46" cy="21" r="1.6" fill="${ink}"/><circle cx="54" cy="21" r="1.6" fill="${ink}"/><path d="M45 27q5 3 10 0" stroke="${ink}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+if(k.chef)o+=`<path d="M38 10Q33 -4 44 0Q50 -8 56 0Q67 -4 62 10Z" fill="#fff" stroke="#0003"/>`;
+if(k.hair)o+=`<path d="M38 20Q50 2 62 20Q50 12 38 20Z" fill="${k.hair}"/>`;
+if(k.mask)o+=`<rect x="38" y="15" width="24" height="11" rx="5" fill="${k.mask}"/><circle cx="46" cy="21" r="2" fill="#fff"/><circle cx="54" cy="21" r="2" fill="#fff"/>`;
+if(k.glasses)o+=`<rect x="39" y="17" width="22" height="8" rx="4" fill="${k.glasses}"/>`;
+if(k.horns)o+=`<path d="M40 13L35 2L46 10Z M60 13L65 2L54 10Z" fill="${k.horns}" stroke="#0004"/>`;
+if(k.crown)o+=`<path d="M38 11L40 0L46 7L50 -2L54 7L60 0L62 11Z" fill="#ffd43b" stroke="#a67c00"/>`;
+if(k.gloves)o+=`<circle cx="38" cy="42" r="6" fill="${k.gloves}" stroke="#0004"/><circle cx="62" cy="42" r="6" fill="${k.gloves}" stroke="#0004"/>`;
+if(k.band)o+=`<rect x="37" y="13" width="26" height="4" fill="${k.band}"/>`;
+if(k.medal)o+=`<circle cx="50" cy="56" r="5" fill="#ffd43b" stroke="#a67c00"/>`;
+return`<svg viewBox="0 0 100 140" style="color:var(--ink)">${o}</svg>`}
+const cur=()=>SKINS.find(s=>s.id===S.eq);
+function ask(t,cb,q){document.getElementById("dqq").textContent=q||"Ты точно это сделал?";const o=document.getElementById("ov");document.getElementById("dq").textContent=t;o.classList.add("show");
+document.getElementById("yes").onclick=()=>{o.classList.remove("show");cb()};
+document.getElementById("no").onclick=()=>o.classList.remove("show")}
+function toast(t){const e=document.getElementById("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1800)}
+function card(s){const o=S.owned.includes(s.id),e=S.eq===s.id;
+return`<div class="sk ${e?"cur":""}" data-id="${s.id}">${man(s)}<b>${s.name}</b>${e?`<button disabled>Надето</button>`:o?`<button class="pri" data-e="${s.id}">Надеть</button>`:(SKINS.find(x=>!S.owned.includes(x.id)).id===s.id?`<button data-b="${s.id}" class="${S.coins<s.cost?"dim":""}">${s.cost} 🪙</button>`:`<button class="dim">🔒 ${s.cost} 🪙</button>`)}</div>`}
+function render(){
+let st=S.last===day()||S.last===ydays()?S.streak:0;
+document.getElementById("st").textContent=st;document.getElementById("co").textContent=S.coins;
+document.getElementById("hero").innerHTML=man(cur());document.getElementById("nm").textContent=cur().name;
+const ids=todayTasks();
+document.getElementById("v1").innerHTML=ids.map(i=>{const d=S.done.includes(i);return`<button class="task ${d?"done":""}" data-i="${i}"><span class="box">${d?"✓":""}</span><span class="tt">${TASKS[i][0]}</span><span class="rw">+${TASKS[i][1]} 🪙</span></button>`}).join("")+
+`<div class="note">${S.bonus?"Все задания выполнены. Бонус +5 🪙 получен.":"Выполни все 5 заданий и получи бонус +5 🪙. Завтра задания обновятся."}</div>`+weekly();
+document.getElementById("v2").innerHTML=`<div class="note" style="margin-bottom:10px">Скины открываются по очереди. Следующий: <b>${(SKINS.find(x=>!S.owned.includes(x.id))||{name:"все куплены"}).name}</b></div><div class="grid">`+SKINS.filter(s=>!s.prem).map(card).join("")+`</div><h3 style="margin:20px 0 4px;text-align:center">Эксклюзив</h3><div class="note" style="margin:0 0 10px">Откроются только после покупки всех скинов выше</div><div class="grid3">`+SKINS.filter(s=>s.prem).map(card).join("")+`</div>`}
+document.getElementById("v1").onclick=e=>{const wb=e.target.closest("[data-w]");
+if(wb){const k0=wb.dataset.w,nm={tr:"Тренировка сегодня",wr:"Дни борьбы: все схватки отборол",hm:"Домашняя тренировка сегодня"};ask(nm[k0],()=>{const w=S.wk,k=k0;let g=0;
+if(k==="tr"&&w.trd!==day()&&w.tr<5){w.tr++;w.trd=day();if(w.tr===4)g=12;if(w.tr===5)g=3}
+if(k==="wr"&&!w.wr){w.wr=true;g=15}
+if(k==="hm"&&w.hmd!==day()&&w.hm<5){w.hm++;w.hmd=day();if(w.hm===5)g=20}
+S.coins+=g;save();toast(g?"Бонус недели: +"+g+" 🪙":"Записано");render()});return}
+const b=e.target.closest(".task");if(!b)return;const i=+b.dataset.i;if(S.done.includes(i))return;ask(TASKS[i][0],()=>{
+S.done.push(i);S.coins+=TASKS[i][1];let m="+"+TASKS[i][1]+" 🪙";
+if(S.done.length===5&&!S.bonus){S.bonus=true;S.coins+=5;S.streak=S.last===ydays()?S.streak+1:1;S.last=day();m="Все задания! +5 🪙 бонус"}
+save();toast(m);render()})};
+document.getElementById("v2").onclick=e=>{const c=e.target.closest(".sk");if(!c)return;const id=c.dataset.id,s=SKINS.find(x=>x.id===id);
+if(S.owned.includes(id)){if(e.target.closest("[data-e]")){S.eq=id;save();render()}return}
+const nx=SKINS.find(x=>!S.owned.includes(x.id));
+if(nx.id!==id){fx(id,"bad");toast("Сначала купи скины по порядку");return}
+if(S.coins<s.cost){fx(id,"bad");toast("Не хватает монет: нужно "+s.cost);return}
+ask(s.name+" за "+s.cost+" 🪙",()=>{S.coins-=s.cost;S.owned.push(id);S.eq=id;save();render();fx(id,"good");toast("Новый скин: "+s.name)},"Купить скин?")};
+function fx(id,k){const c=document.querySelector('.sk[data-id="'+id+'"]');if(!c)return;c.classList.remove("bad","good");void c.offsetWidth;c.classList.add(k);setTimeout(()=>c.classList.remove(k),700)}
+function tab(n){v1.style.display=n==1?"":"none";v2.style.display=n==2?"":"none";v3.style.display=n==3?"":"none";t1.classList.toggle("on",n==1);t2.classList.toggle("on",n==2);t3.classList.toggle("on",n==3)}
+t1.onclick=()=>tab(1);t2.onclick=()=>tab(2);t3.onclick=()=>tab(3);
+gen.onclick=()=>{code.value="GT1:"+btoa(JSON.stringify(S));toast("Код готов")};
+cp.onclick=async()=>{if(!code.value){toast("Сначала получи код");return}try{await navigator.clipboard.writeText(code.value);toast("Скопировано")}catch(e){code.select();toast("Скопируй выделенное вручную")}};
+ld.onclick=()=>{let o;try{o=JSON.parse(atob(code.value.trim().replace(/^GT1:/,"")))}catch(e){}
+if(!o||typeof o.coins!=="number"||!Array.isArray(o.owned)){toast("Код не подходит");return}
+ask("Прогресс на этом устройстве будет заменён",()=>{S=o;if(S.date!==day()){S.date=day();S.done=[];S.bonus=false}if(!S.wk||S.wk.id!==wkId())S.wk={id:wkId(),tr:0,trd:"",wr:false,hm:0,hmd:""};save();render();toast("Прогресс загружен")},"Загрузить код?")};
+render();
+</script>
+<script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
+</body>
+</html>
